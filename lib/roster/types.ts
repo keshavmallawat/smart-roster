@@ -108,12 +108,21 @@ export interface Cell {
   locked?: boolean;
 }
 
+export interface LogEntry {
+  at: string; // ISO timestamp
+  text: string;
+}
+
 export interface Roster {
   month: Month;
   state: "draft" | "published";
   generatedAt?: string;
   publishedAt?: string;
   cells: Record<string, Record<ISODate, Cell>>;
+  /** What changed, newest last. Shown so a published roster's changes are visible. */
+  log?: LogEntry[];
+  /** Fingerprint of the setup this roster was built from. A mismatch means setup changed since. */
+  basedOn?: string;
 }
 
 export type Severity = "error" | "warning" | "info";

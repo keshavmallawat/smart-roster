@@ -2,7 +2,7 @@
 
 A monthly roster tool for a company that runs customer-facing processes (CS, accounts, NDR, retention) for many brands. You set up people, pods, brands, processes and operating rules. It builds the month, checks it against those rules, and tells you in plain words what is wrong and what could fix it. It will not let you publish a roster that has a hard-rule problem.
 
-Live app: https://REPLACE-WITH-DEPLOYED-URL
+Live app: https://smart-roster-six.vercel.app/
 Built for the Datastraw AI + Tech Intern assessment by Keshav Vishnu Mallawat.
 
 ## What it does

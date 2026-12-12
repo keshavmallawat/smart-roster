@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { allowed } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,10 @@ function db() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-export async function GET() {
+const locked = () => Response.json({ mode: "locked", reason: "Login required" }, { status: 401 });
+
+export async function GET(req: Request) {
+  if (!allowed(req)) return locked();
   const client = db();
   if (!client) return Response.json({ mode: "local", reason: "Supabase is not configured" });
   const { data, error } = await client.from("documents").select("key,data");
@@ -29,6 +33,7 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
+  if (!allowed(req)) return locked();
   const client = db();
   if (!client) return Response.json({ ok: false, reason: "Supabase is not configured" }, { status: 503 });
   const text = await req.text();
@@ -46,7 +51,8 @@ export async function PUT(req: Request) {
   return Response.json({ ok: true });
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  if (!allowed(req)) return locked();
   const client = db();
   if (!client) return Response.json({ ok: false, reason: "Supabase is not configured" }, { status: 503 });
   const { error } = await client.from("documents").delete().neq("key", "");

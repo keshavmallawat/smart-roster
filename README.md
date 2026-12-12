@@ -15,7 +15,7 @@ Built for the Datastraw AI + Tech Intern assessment by Keshav Vishnu Mallawat.
 - Changes after publishing (leave, comp-off, a new staffing rule) are tried on a copy first. You see which processes are affected, what breaks, and a list of fixes that were each checked before being shown.
 - CSV export, a change log, and a "setup changed, regenerate" warning when the data no longer matches the roster.
 
-What I did not build: AI-written explanations, shift times (the roster is day-level), logins, or notifications. See the last two sections.
+What I did not build: AI-written explanations, shift times (the roster is day-level), per-user logins, or notifications. See the last two sections.
 
 ## Run it locally
 
@@ -43,7 +43,7 @@ Without this, each browser has its own copy. With it, everyone sees the same dat
 3. Copy `.env.example` to `.env.local` and fill in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
 4. On Vercel, add the same two variables under Project Settings, then redeploy.
 
-The service key is only read inside `app/api/state/route.ts`, on the server. The browser never sees it. There is no login: anyone with the link can edit. That is fine for a demo and wrong for real use.
+The service key is only read inside `app/api/state/route.ts`, on the server. The browser never sees it. By default there is no login: anyone with the link can edit. That is fine for a demo and wrong for real use. To turn on a shared password, set `APP_PASSWORD` (and optionally `SESSION_SECRET`) next to the Supabase variables. The storage route then answers 401 until someone signs in, and the session cookie lasts 12 hours. It is one shared password, not per-user accounts.
 
 ## How the code is laid out
 

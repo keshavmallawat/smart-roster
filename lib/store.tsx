@@ -6,7 +6,7 @@ import { makeSeed, SAMPLE_MONTH } from "@/lib/roster/seed";
 import { validateAll, validateConfig, type Validation } from "@/lib/roster/validate";
 import type { AppData, Issue, Month, Roster } from "@/lib/roster/types";
 
-type Mode = "loading" | "db" | "local";
+type Mode = "loading" | "db" | "local" | "locked";
 
 export function hashData(d: AppData): string {
   const t = JSON.stringify(d);
@@ -36,6 +36,8 @@ interface Store {
   commit: (next: { data?: AppData; roster?: Roster }, logText?: string) => void;
   generate: (month?: Month) => { unplaced: number };
   resetSample: () => Promise<void>;
+  /** Sign in when the server asks for a password. Resolves to an error message, or null on success. */
+  login: (password: string) => Promise<string | null>;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -93,40 +95,62 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // initial load: server database if configured, else browser storage, else the sample company
-  useEffect(() => {
-    (async () => {
-      let docs: Record<string, unknown> = {};
-      let m: Mode = "local";
-      try {
-        const res = await fetch("/api/state", { cache: "no-store" });
-        const j = await res.json();
-        if (j.mode === "db") {
-          m = "db";
-          docs = j.docs ?? {};
-        }
-      } catch { /* offline or no server: fall back to local */ }
-      if (m === "local") {
-        try { docs = JSON.parse(localStorage.getItem(LS) ?? "{}"); } catch { docs = {}; }
+  const load = useCallback(async () => {
+    let docs: Record<string, unknown> = {};
+    let m: Mode = "local";
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      const j = await res.json();
+      if (j.mode === "locked") {
+        modeRef.current = "locked";
+        setMode("locked");
+        setReady(true);
+        return;
       }
-      modeRef.current = m;
-      setMode(m);
-      const cfg = docs["config"] as AppData | undefined;
-      const rs: Record<string, Roster> = {};
-      for (const [k, v] of Object.entries(docs)) if (k.startsWith("roster:")) rs[k.slice(7)] = v as Roster;
-      if (cfg) {
-        setDataState(cfg);
-        setRosters(rs);
-      } else {
-        const seed = makeSeed();
-        const first = { ...generateRoster(seed, SAMPLE_MONTH).roster, basedOn: hashData(seed) };
-        setDataState(seed);
-        setRosters({ [SAMPLE_MONTH]: first });
-        persist("config", seed);
-        persist(`roster:${SAMPLE_MONTH}`, first);
+      if (j.mode === "db") {
+        m = "db";
+        docs = j.docs ?? {};
       }
-      setReady(true);
-    })();
+    } catch { /* offline or no server: fall back to local */ }
+    if (m === "local") {
+      try { docs = JSON.parse(localStorage.getItem(LS) ?? "{}"); } catch { docs = {}; }
+    }
+    modeRef.current = m;
+    setMode(m);
+    const cfg = docs["config"] as AppData | undefined;
+    const rs: Record<string, Roster> = {};
+    for (const [k, v] of Object.entries(docs)) if (k.startsWith("roster:")) rs[k.slice(7)] = v as Roster;
+    if (cfg) {
+      setDataState(cfg);
+      setRosters(rs);
+    } else {
+      const seed = makeSeed();
+      const first = { ...generateRoster(seed, SAMPLE_MONTH).roster, basedOn: hashData(seed) };
+      setDataState(seed);
+      setRosters({ [SAMPLE_MONTH]: first });
+      persist("config", seed);
+      persist(`roster:${SAMPLE_MONTH}`, first);
+    }
+    setReady(true);
   }, [persist]);
+
+  useEffect(() => {
+    (async () => { await load(); })();
+  }, [load]);
+
+  const login: Store["login"] = useCallback(async (password) => {
+    try {
+      const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        return typeof j.reason === "string" ? j.reason : "Login failed";
+      }
+    } catch {
+      return "Could not reach the server";
+    }
+    await load();
+    return null;
+  }, [load]);
 
   const setData: Store["setData"] = useCallback((next) => {
     setDataState((prev) => {
@@ -192,6 +216,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const dataHash = useMemo(() => hashData(data), [data]);
   const stale = !!roster && roster.basedOn !== dataHash;
 
-  const value: Store = { ready, mode, saving, data, month, setMonth, roster, validation, stale, configIssues, setData, setRoster, commit, generate, resetSample };
+  const value: Store = { ready, mode, saving, data, month, setMonth, roster, validation, stale, configIssues, setData, setRoster, commit, generate, resetSample, login };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
